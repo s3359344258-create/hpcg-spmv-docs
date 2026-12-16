@@ -1,0 +1,7 @@
+timestamp,tag,exe,nx,rt,rep,omp_threads,slabs,symgs,spmv_mode,mg_s,spmv_s,total_s,iters,rating,wall_s,valid,prof_symgs_s,prof_spmv_s,symgs_calls,spmv_calls,spmv_percall_ms
+2026-12-16T14:38:06,stencil,xhpcg_opt.exe,104,2,1,24,,slab,stencil,3.82833,0.286578,4.27854,56,4.64372,21.05,VALID,7.023,0.639,812,348,1.8362
+2026-12-16T14:38:32,stencil_avx,xhpcg_opt.exe,104,2,1,24,,slab,stencil_avx,3.67886,0.259785,4.08609,56,4.84835,20.83,VALID,6.844,0.581,812,348,1.6695
+2026-12-16T14:38:58,stencil,xhpcg_opt.exe,104,2,1,24,,slab,stencil,3.57144,0.266307,3.98742,56,4.98889,20.86,VALID,6.673,0.597,812,348,1.7155
+2026-12-16T14:39:23,stencil_avx,xhpcg_opt.exe,104,2,1,24,,slab,stencil_avx,3.50303,0.240904,3.87138,56,5.13625,20.17,VALID,6.571,0.542,812,348,1.5575
+2026-12-16T14:39:49,stencil,xhpcg_opt.exe,104,2,1,24,,slab,stencil,3.50448,0.262606,3.90974,56,5.09224,20.19,VALID,6.571,0.583,812,348,1.6753
+2026-12-16T14:40:14,stencil_avx,xhpcg_opt.exe,104,2,1,24,,slab,stencil_avx,3.4611,0.244419,3.85219,56,5.16824,20.3,VALID,6.588,0.549,812,348,1.5776

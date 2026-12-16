@@ -233,6 +233,99 @@
 - 操作备注：本地代理未启动，git 网络操作用 `-c http.proxy= -c https.proxy=` 绕过；
   操作脚本 `scripts/fork_pr.ps1`（jizulab 根，非课程仓）
 
+## E19 实测带宽：单通道真相（12-16）
+
+- `scripts/bw_bench.cpp`：STREAM 四核（copy/scale/add/triad），每数组 256 MB ≫ L3，
+  编译口径与 opt 版相同（/O2 /arch:AVX2 /openmp），2 预热 + 10 reps 报 best/median，checksum 防循环消除
+- 24 线程 best：copy 31.45 / scale 31.12 / add 32.33 / **triad 32.99 GB/s**（median 30.6–31.9）；
+  单线程 triad best 23.11 GB/s
+- `Win32_PhysicalMemory` 只有一条 16 GB DDR5-5600（Controller0-ChannelA-DIMM0）→ **单通道**；
+  解析天花板 44.8 GB/s，实测 triad 33.0 = 解析的 74%，属正常 STREAM 效率
+- **纠正**：E19 之前 roofline 用双通道解析值 89.6 GB/s，高估天花板 2.7×；F4 改实测天花板
+  （实线）+ 单通道解析（点线）双口径
+- 含义：hpcg104 contig/stencil 的逻辑字节有效带宽（E16 口径 35.5/35.7 GB/s）已触及实测天花板；
+  但饱和是上下文相关的——E22 同轮微基准里标量 stencil 只有 26.9 GB/s，并未饱和
+- 数据 `results/bw_stream.csv`
+
+## E20 64B 行对齐消融：假设证伪（12-16）
+
+- `spmv_bench` 新增 contig64：vals/cols 每行行首填充到 64B；填充开销 bcsstk17 11.9%、
+  ca-CondMat 78.2%、web-Stanford 19.6%（stderr 报告）
+- 24 线程 7 reps（median ms）：bcsstk17 ref 0.0392 / contig 0.0294 / contig64 0.0244；
+  ca-CondMat 0.0407 / 0.0391 / 0.0516；web-Stanford 0.9121 / 0.3917 / 1.0115；
+  hpcg104 contig 10.5669 / contig64 12.0056
+- 单线程 15 reps 复核（去掉 OpenMP 开销）：bcsstk17 0.2001 / 0.1627 / 0.1823；
+  ca-CondMat 0.2415 / 0.2375 / 0.2829；web-Stanford 24 线程 15 reps 复核 contig 0.4285 / contig64 1.1123
+- 结论：
+  1. **E16 的"缓存驻留矩阵 contig 更慢"负结果在单线程不成立**（bcsstk17 contig 比 ref 快 1.23×、
+     ca-CondMat 持平）→ 该负结果主要是 24 线程下 30µs 级调用的 OpenMP 并行区开销伪影，E16/D6 口径据此纠正
+  2. **行对齐假设证伪**：contig64 单线程全面更慢。机制：短行（~8 nnz）对齐后 vals 每行占
+     ceil(nnz/8) 条缓存线，而 contig 让相邻行共享缓存线——对齐用"行容量浪费"换"避免 split line"，
+     短行矩阵得不偿失；长行（bcsstk17 ~39 nnz）开销小但也无稳定收益
+  3. 通用路径保留 contig（不填充）
+- 数据 `results/align_ab.csv`
+- 补注（E24 轮 roofline2 复测）：bcsstk17 24 线程 contig 0.0745 / ref 0.0387 ms，与 E20 首测
+  （0.0294 / 0.0392）符号相反——同配置 24 线程微秒级数字不可复现，进一步支持"单线程为准"
+
+## E21 编译器向量化报告：热循环零自动向量化（12-16）
+
+- opt 口径加 `/Qvec-report:2` 重编 ComputeSPMV.cpp / ComputeSYMGS.cpp（日志存档 `results/vec_report.log`）
+- 全部 C5002 未向量化：SpmvRow 内层（143，reason 1105）、stencil 内层（158，reason 500）、
+  SYMGS 前后扫（185–225）、快照拷贝（98）；全日志**零**"已向量化"条目
+- 结论：/arch:AVX2 只开放 ISA，MSVC 不会自动向量化间接访存 + FP 归约的热循环；
+  此前全部收益来自布局与算法。题目卡"向量化"一项须以显式 SIMD 实测闭环 → E22
+- reason 码原样保留，不作过度解读
+
+## E22 显式 AVX2 stencil：孤立微基准 1.30×（12-16）
+
+- `spmv_bench` 新增 stencil_avx：内层 4 行/iter、27 个 loadu + set1(27) 乘减。
+  首版 p 基址漏 -1 致整列偏移（valid=0、maxerr 1e151），被正确性门拦下后修复——
+  微基准同样必须过正确性门
+- hpcg104、24 线程 15 reps：stencil median 1.0021 ms（26.94 GB/s 逻辑）/
+  stencil_avx 0.7722 ms（34.96 GB/s）→ **1.30×**，均 VALID（maxerr ≤ 1.9e-14）
+- 机制：该上下文标量 stencil 未带宽饱和（26.9 < 实测 33），指令吞吐是瓶颈；
+  AVX2 把有效带宽推到实测天花板后饱和
+- 证伪"带宽受限故 SIMD 必无收益"的先验预测：饱和与否依赖上下文
+- 数据 `results/simd_ab.csv`
+
+## E23 AVX2 进 HPCG + 交错 A/B + 复现脚本（12-16）
+
+- `ComputeSPMV.cpp` 新增 `HPCG_SPMV=stencil_avx`（mode 3）：向量内层同 E22，活对角用
+  4 次标量 load + set_pd gather（兼容 TestCG 放大窗口）；未定义 __AVX2__ 时回退标量 stencil
+- 新增 `scripts/ab_run.ps1`：多配置交错 runner（每 rep round-robin、配置间清 HPCG_* env
+  防开关泄漏、汇总 min/median 与相对首配置 speedup、-SummaryOnly 复核模式）；
+  `scripts/fetch_matrices.py`：9 矩阵下载/SHA-256 校验/解压（--verify-only 全过）
+- 104³ rt=2 三轮交错（全 VALID、迭代 56 不变）：
+
+  | 模式 | SpMV/调用 median | min | SYMGS/调用 median | MG median | rating median |
+  |---|---|---|---|---|---|
+  | stencil | 1.7155 ms | 1.6753 | 8.2180 ms | 3.57 s | 4.989 |
+  | stencil_avx | 1.5776 ms | 1.5575 | 8.1133 ms | 3.50 s | 5.136 |
+
+- SpMV/调用 **1.087×**（三轮逐轮 1.100/1.102/1.062 全正）、MG 1.02×、rating +2.9%；
+  小于孤立微基准 1.30× 的原因同 E15：HPCG 内 x 刚被 SYMGS 写冷、且与 MG 其他内核争带宽
+- 决策：AVX2 编译下默认模式改 stencil_avx（D9），保留 stencil 开关回退
+- 数据 `results/simd_hpcg_ab.csv`
+
+## E24 线程扩展 per-call 重测（12-16）
+
+- 动机：旧 f7 混 1/2 轮且用 per-set 墙钟；改固定 rt=2、per-call 主指标、六档线程交错 3 轮
+  （`ab_run.ps1` + `ab_threads.json`，stencil_avx）
+- 全部 VALID、迭代 56；t04 rep1 热离群 2.4138 ms 被 median 吸收
+
+  | 线程 | SpMV/调用 median | SYMGS/调用 median | MG median | rating median |
+  |---|---|---|---|---|
+  | 1 | 4.2241 ms | 15.4286 ms | 6.65 s | 2.696 |
+  | 2 | 2.7299 ms | 9.2894 ms | 4.18 s | 4.242 |
+  | 4 | 1.8879 ms | 8.0764 ms | 3.55 s | 5.043 |
+  | 8 | 1.7155 ms | 8.0961 ms | 3.51 s | 5.153 |
+  | 16 | 1.5862 ms | 7.9901 ms | 3.48 s | 5.188 |
+  | 24 | 1.5259 ms | 7.9729 ms | 3.46 s | 5.204 |
+
+- SpMV 1→24 = **2.77×**，但 8→24 仅 1.12× → plateau，与 D10 实测带宽天花板互证
+  （E22 微基准 stencil_avx 33.1 GB/s ≈ 实测 33.0）；SYMGS 1→24 = 1.94×（块内串行、仅块间并行）
+- f7 按本口径重生成（SpMV/SYMGS 双曲线 per-call）；数据 `results/thread_percall.csv`
+
 ## 待做
 
 - [x] 快照拷贝改为并行（3.3%）
@@ -240,3 +333,8 @@
 - [x] SpMV 定制内核（E15：MG 内 SpMV 总时间 2.18 → 0.92s，单次调用 2.4×；显式 SIMD 未做）
 - [x] slab 数与问题规模的二维扫描（E17：厚度启发式 min(threads, nz/4)）
 - [x] roofline：有效带宽 vs 峰值带宽（E16：跨 9 种稀疏结构 + F4 图；剩余差距归因延迟受限）
+- [x] 带宽天花板实测闭环（E19：单通道真相，实测 triad 33.0 GB/s 取代双通道解析 89.6）
+- [x] 行对齐假设验证（E20：证伪；E16 负结果归因于 24 线程微基准并行开销伪影）
+- [x] 向量化闭环（E21 报告零自动向量化 → E22 显式 AVX2 孤立 1.30× → E23 HPCG 内 1.087×、rating +2.9%）
+- [x] 复现脚本（E23：ab_run.ps1 交错 runner、fetch_matrices.py 下载校验）
+- [x] 线程扩展 per-call 口径重测（E24）

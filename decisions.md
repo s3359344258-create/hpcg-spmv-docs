@@ -45,3 +45,23 @@
 
 - 课程核心仓 + 资料仓双仓管理，全部工作走 commit；上游 fork 后以 format-patch/am 迁移 12 个提交
 - PR：hpcg-benchmark/hpcg#86（课程提交物，不期望合并；合并加分放弃）
+
+## D8 行对齐假设：证伪，保留不填充 contig
+
+- E20：单线程下 contig ≥ ref（bcsstk17 1.23×、ca-CondMat 持平），E16 的 24 线程负结果
+  主要是 30µs 级调用的 OpenMP 并行区开销伪影；contig64 单线程全面更慢
+- 机制：短行对齐后每行独占 ceil(nnz/8) 条缓存线，contig 相邻行共享线——对齐用行容量浪费换避免 split line
+- D6 中"缓存驻留 + 行对齐假设（未验证）"的表述据此纠正为"已证伪 + 伪影归因"
+
+## D9 向量化：显式 AVX2 闭环，AVX2 编译下默认开启
+
+- 链条：E21 /Qvec-report:2 零自动向量化 → E22 孤立微基准 1.30×（标量未饱和）→
+  E23 HPCG 内交错 A/B 1.087×、MG 1.02×、rating +2.9%，三轮全正、全 VALID
+- 默认模式：__AVX2__ 下 mode=stencil_avx（opt 编译），base 编译与 HPCG_SPMV=stencil 可回退
+- 边界：收益依赖带宽上下文，1.30× 不外推到端到端；活对角 gather 兼容 TestCG 窗口
+
+## D10 带宽天花板：实测口径取代双通道解析
+
+- E19：本机单条 16 GB DDR5-5600 = 单通道；实测 triad 33.0 GB/s 为 roofline 主天花板，
+  单通道解析 44.8 GB/s 作参考点线；89.6 双通道解析值退役
+- F4 与所有"距天花板差距"叙述按实测口径重算；缓存驻留点越线仍按逻辑字节模型注明

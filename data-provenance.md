@@ -21,16 +21,20 @@
 | 优化版附加 | `/arch:AVX2 /DHPCG_CONTIGUOUS_ARRAYS` |
 | 操作系统 | Windows 11 |
 | CPU | Intel Core i7-14650HX（24 线程） |
+| 内存 | 单条 16 GB DDR5-5600（Controller0-ChannelA-DIMM0，**单通道**；E19 核实） |
+| 向量化报告 | opt 口径 + `/Qvec-report:2`，日志存档 `results/vec_report.log`（E21） |
 
 ## 测量数据
 
-`results/*.csv` 全部由 `core/scripts/bench.ps1` 生成，字段含义见该脚本头部。
-每条记录包含时间戳、二进制、问题规模、线程数、块数、迭代数与各阶段耗时。
+`results/*.csv` 由 `core/scripts/bench.ps1`（单配置）、`core/scripts/ab_run.ps1`（交错多配置，
+E23）、`core/scripts/spmv_bench.cpp` 与 `core/scripts/bw_bench.cpp`（微基准）生成，
+字段含义见各脚本头部。每条记录包含时间戳、二进制、问题规模、线程数、块数、迭代数与各阶段耗时。
 
 ## SuiteSparse 矩阵集（2026-12-16 下载）
 
 来源：SuiteSparse Matrix Collection，`https://sparse.tamu.edu/MM/<Group>/<name>.tar.gz`。
 本地快照：`data/upstream/suitesparse/<name>.tar.gz`（解压后 `<name>/<name>.mtx`）。
+复现下载/校验：`core/scripts/fetch_matrices.py`（SHA-256 与下表一致，校验不过不解压）。
 许可说明：集合按研究用途分发；HB 组源自 Harwell-Boeing 公开测试集，SNAP 组源自
 Stanford SNAP 项目，Pothen/Norris 组为作者收集并授权研究使用；各矩阵原始出处见其矩阵页。
 
@@ -54,6 +58,9 @@ Stanford SNAP 项目，Pothen/Norris 组为作者收集并授权研究使用；�
 + n×16B（x 读 + y 写，假设向量缓存驻留）；stencil 路径不读矩阵数组，模型为 n×24B
 （x + y + 每行一个对角值）。计时为 2 次预热 + 7 次取 min/median，正确性对照串行参考。
 工作集小于 L3（24 MB）时"有效带宽"可超过 DRAM 峰值——那是缓存带宽，roofline 图中已注明。
+contig64（E20）字节模型仍用逻辑字节保证与 contig 可比，填充开销由 stderr 单独报告。
+带宽天花板自 E19 起用实测：`bw_bench.cpp` STREAM triad 24 线程 best 33.0 GB/s
+（单通道解析 44.8 GB/s 作参照；此前双通道解析 89.6 GB/s 已退役）。
 
 ## 引用
 
