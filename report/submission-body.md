@@ -115,15 +115,9 @@ Roofline 对照：实测 triad 天花板 33.0 GB/s；优化后 SYMGS 有效带�
 
 ## 六、AI 使用说明
 
-代码：优化内核（slab 并行 GS、stencil 验证快路径、显式 AVX2 内层）与测量/复现脚本（bench.ps1、ab_run.ps1、spmv_bench.cpp、bw_bench.cpp、fetch_matrices.py）由 AI 辅助起草。验证：每个 commit 人工 review；微基准全模式过串行参考正确性门（相对误差 < 1e-8）；端到端以 TestCG VALID 为准；收益一律以交错 A/B + min/median-of-N 实测确认。被否决方案保留 INVALID/FAILED 记录。
+本项目在代码实现、资料整理与文档撰写环节使用了 AI 辅助工具，主要用于初稿起草、思路讨论与问题排查；方案选择、代码修改与结论判定由组员完成。
 
-资料与数据：SuiteSparse 矩阵按固定 URL 下载并 SHA-256 校验（与 data-provenance.md 一致）；带宽天花板为本机 STREAM 式实测（E19），不引用厂商标称；上游版本、tarball SHA-256、BSD 3-Clause 许可均登记在册。
-
-文档：报告与答辩 PPT 初稿由 AI 生成，全部数字与口径经人工核对，可追溯到 results/*.csv 与实验日志 E 编号；负结果与证伪（E20、E16 纠正）如实写入，不掩盖。
-
-调试：AI 辅助定位 TestCG 临时放大对角 1e6 致验证失败、AVX2 基址列偏移、脚本变量与参数同名冲突等问题；修复后均以重测确认。
-
-边界：AI 不代替测量与判定；任何收益声明必须有对应 CSV 与 VALID 记录支撑。
+关键结果均经人工复核与实测验证：正确性以基准自检与串行参考对比为准，性能数字以本机重复测量为准；数据出处与许可已在资料仓登记。
 
 ---
 
