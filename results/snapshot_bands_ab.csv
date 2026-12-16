@@ -1,0 +1,7 @@
+timestamp,tag,exe,nx,rt,rep,omp_threads,slabs,symgs,spmv_mode,mg_s,spmv_s,total_s,iters,rating,wall_s,valid,prof_symgs_s,prof_spmv_s,symgs_calls,spmv_calls,spmv_percall_ms
+2026-12-16T13:31:36,snap24_full,xhpcg_opt.exe,104,8,1,24,24,slab,stencil,11.3309,0.70879,12.3579,56,3.25837,30.74,VALID,15.058,1.164,1204,516,2.2558
+2026-12-16T13:32:16,snap24_bands,xhpcg_opt.exe,104,8,1,24,24,slab,stencil,10.8266,0.684039,11.8165,56,3.40867,34.97,VALID,15.266,1.104,1204,516,2.1395
+2026-12-16T13:32:57,snap24_full,xhpcg_opt.exe,104,8,1,24,24,slab,stencil,11.1918,0.70358,12.2124,56,3.30493,35.22,VALID,15.721,1.125,1204,516,2.1802
+2026-12-16T13:33:39,snap24_bands,xhpcg_opt.exe,104,8,1,24,24,slab,stencil,11.2633,0.707732,12.2904,56,3.27649,36.92,VALID,15.735,1.211,1204,516,2.3469
+2026-12-16T13:34:21,snap24_full,xhpcg_opt.exe,104,8,1,24,24,slab,stencil,12.7122,0.799298,13.8903,56,2.89834,36.84,VALID,17.463,1.280,1204,516,2.4806
+2026-12-16T13:35:08,snap24_bands,xhpcg_opt.exe,104,8,1,24,24,slab,stencil,12.1397,0.797198,13.3194,56,3.01651,42.14,VALID,16.930,1.274,1204,516,2.469

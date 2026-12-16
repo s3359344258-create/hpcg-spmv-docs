@@ -16,6 +16,8 @@
 | SpMV 定制内核（stencil 模式快路径） | 完成，单次调用 2.4×（E15） |
 | 测法与数据 | 完成，见 `measurement-protocol.md`、`results/` |
 | roofline 模型（含不同稀疏度） | 完成，E16 + F4 图（9 个 SuiteSparse 矩阵） |
+| 边界带快照 + slab×规模调参 | 完成，E17 |
+| fork + 上游 PR | 完成，hpcg-benchmark/hpcg#86（不期望合并） |
 | 报告 / PPT | 未开始 |
 
 ## 关键结果（104³，24 线程，交错测量）
@@ -35,7 +37,9 @@ docs/
   experiment-log.md        实验与负结果记录（按时间）
   measurement-protocol.md  测法：热漂移、轮数跳变、归一化
   data-provenance.md       数据与代码出处、版本、许可
+  decisions.md             方案决策记录（讨论记录）
   results/                 测量数据 CSV
+  report/                  报告大纲与图（F4 roofline 等）
 ```
 
 ## 复现
