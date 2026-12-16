@@ -15,7 +15,7 @@
 | 内核级优化（SYMGS 并行 + 连续存储） | 完成，单次调用 3.7× |
 | SpMV 定制内核（stencil 模式快路径） | 完成，单次调用 2.4×（E15） |
 | 测法与数据 | 完成，见 `measurement-protocol.md`、`results/` |
-| roofline 模型（含不同稀疏度） | 未开始 |
+| roofline 模型（含不同稀疏度） | 完成，E16 + F4 图（9 个 SuiteSparse 矩阵） |
 | 报告 / PPT | 未开始 |
 
 ## 关键结果（104³，24 线程，交错测量）
