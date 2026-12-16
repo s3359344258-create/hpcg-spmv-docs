@@ -18,7 +18,7 @@
 | roofline 模型（含不同稀疏度） | 完成，E16 + F4 图（9 个 SuiteSparse 矩阵） |
 | 边界带快照 + slab×规模调参 | 完成，E17 |
 | fork + 上游 PR | 完成，hpcg-benchmark/hpcg#86（不期望合并） |
-| 报告 / PPT | 未开始 |
+| 报告 / PPT | Word 稿待确认（确认后转 PDF）；PPT 11 页完成（在线稿 + ppt/ 导出件） |
 
 ## 关键结果（104³，24 线程，交错测量）
 
@@ -40,6 +40,7 @@ docs/
   decisions.md             方案决策记录（讨论记录）
   results/                 测量数据 CSV
   report/                  报告大纲与图（F4 roofline 等）
+  ppt/                     答辩 PPT（在线稿链接 + pptx 导出件）
 ```
 
 ## 复现
