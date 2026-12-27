@@ -1,25 +1,22 @@
 # HPCG SpMV/SYMGS 优化 — 学习通答题框粘贴版（Markdown）
 
-> 用法：本文件全文按顺序粘贴到答题框；【一】【二】两块表格直接粘；正文六节与课程模板一致；
-> 图按文末清单把 png 依次贴到对应图注处（文件在 docs/report/figures/）。排版 PDF 为选交附件（课程模板生成）。
-> 截止日期：2027-01-02 23:59。贡献由教师侧 AI 按三仓远端 commit/PR 历史校定，本框不填贡献。
+> 用法：本文件全文按顺序粘贴到答题框；【一】【二】两块直接粘；正文六节与课程模板一致；
+> 图按文末清单把 png 依次贴到对应图注处（文件在 docs/report/figures/ 或 提交材料/figures/），贴完删掉"← 贴…"提示文字。
+> 排版 PDF 为选交附件（课程模板生成）。截止：2027-01-02 23:59。贡献由教师侧 AI 按三仓远端 commit/PR 历史校定，本框不填。
 
 【一】队员信息（最多 3 人）
 
-| 角色 | 姓名 | 学号 |
-|---|---|---|
-| 组长 | 吴吉栋 | 2024141530135 |
-| 组员1 | 无 | 无 |
-| 组员2 | 无 | 无 |
+题目编号与名称：#5 SpMV/CSR（HPCG SpMV/SYMGS 内核优化）
+组长：吴吉栋（2024141530135）
+组员 1：无
+组员 2：无
 
 【二】仓库信息（全部 public）
 
-| 仓库 | URL |
-|---|---|
-| 课程指定上游仓库 | https://github.com/hpcg-benchmark/hpcg |
-| 小组代码仓库（core） | https://github.com/s3359344258-create/hpcg-spmv |
-| 小组资料仓库（docs） | https://github.com/s3359344258-create/hpcg-spmv-docs |
-| 上游 PR（选填，不加分） | https://github.com/hpcg-benchmark/hpcg/pull/86 |
+上游原始仓库（fork 来源）：https://github.com/hpcg-benchmark/hpcg
+核心仓库（代码 + commit 历史）：https://github.com/s3359344258-create/hpcg-spmv
+资料仓库（文档 / 资料 / 日志）：https://github.com/s3359344258-create/hpcg-spmv-docs
+向上游 PR：https://github.com/hpcg-benchmark/hpcg/pull/86
 
 ## 一、背景与选题
 
@@ -37,6 +34,8 @@ HPCG 度量访存受限稀疏迭代求解器的真实表现：共轭梯度（CG�
 
 优化 3 SpMV 快路径：setup 期一次性验证内部行 27 点索引模式与非对角 −1；通过后内部行只读 x 的 3×3×3 邻域与活对角值（兼容 TestCG 临时放大对角 1e6 的窗口），矩阵流量每行 324 B 降为 8 B；验证失败自动退回连续布局通用路径，保证任意矩阵正确。优化 4 显式 AVX2：/Qvec-report:2 显示 MSVC 对热循环零自动向量化（E21），故内层手写 4 行/iter、27 个非对齐加载，活对角以 4 次标量加载 gather。
 
+机制与代价算账：参考 SpMV 每行需 3 次指针表加载加 27×（8 B 值 + 4 B 列索引）≈324 B 矩阵流量；stencil 验证通过后每行只读 8 B 活对角，x 邻域命中缓存，流量降一个数量级。slab 并行在块内保持严格 GS 顺序，块间用邻块上一轮边界值（block-Jacobi），故预条件子略弱、迭代 50→56（+12%）；边界带快照只拷 ±1 plane，因为邻块本轮只读该带，正确性与全量快照等同。AVX2 内层 4 行/iter、27 个非对齐加载，活对角以 4 次标量加载 gather 以兼容 TestCG 的对角缩放窗口。
+
 正确性与测量基础设施：微基准全部模式过串行参考门（相对误差 < 1e-8，E22 首版列偏移即被该门拦下）；端到端以 HPCG TestCG 的 VALID 判定为准；ab_run.ps1 多配置交错运行并在配置间清除环境变量防开关泄漏。
 
 图 1 优化版系统结构与数据流（F10）← 贴 f10_structure.png
@@ -45,9 +44,22 @@ HPCG 度量访存受限稀疏迭代求解器的真实表现：共轭梯度（CG�
 
 软硬件环境：Intel Core i7-14650HX（8P+16E、24 线程）；单条 16 GB DDR5-5600（单通道，E19 经 Win32_PhysicalMemory 核实）；无独立加速卡；Windows 11 家庭中文版；MSVC 19.44.35207，base 编译 /O2 /openmp /EHsc /DNDEBUG /DHPCG_NO_MPI，opt 附加 /arch:AVX2 /DHPCG_CONTIGUOUS_ARRAYS。
 
-输入与数据来源：主测例为 HPCG 生成 27 点 stencil（104³，1,124,864 行、29,791,000 nnz）；跨稀疏度用 9 个 SuiteSparse 矩阵（表 2），由 fetch_matrices.py 按固定 URL 下载并 SHA-256 校验后解压。上游 HPCG 3.1（2019-03-28，BSD 3-Clause，tarball SHA-256 登记在册）；SuiteSparse 按研究用途分发，各矩阵原始出处见其矩阵页；完整登记见资料仓 data-provenance.md。
+输入与数据来源：主测例为 HPCG 生成 27 点 stencil（104³，1,124,864 行、29,791,000 nnz）；跨稀疏度用 9 个 SuiteSparse 矩阵（表 3），由 fetch_matrices.py 按固定 URL 下载并 SHA-256 校验后解压。上游 HPCG 3.1（2019-03-28，BSD 3-Clause，tarball SHA-256 登记在册）；SuiteSparse 按研究用途分发，各矩阵原始出处见其矩阵页；完整登记见资料仓 data-provenance.md。
 
-表 2 SuiteSparse 矩阵集（SHA-256 与许可见 data-provenance.md）
+表 2 测量协议一览
+
+| 项目 | 口径 |
+|---|---|
+| 主指标 | MGPROF 内核总时间/调用次数（与轮数无关）；SYMGS 每次 CG 迭代 = 该值 × 8 |
+| 对比方式 | 交错 A/B + min/median-of-N（3–15 reps） |
+| 预热 | 微基准 2 次预热；HPCG 自带 setup 与验证轮 |
+| 冷却 | 配置间 5 s |
+| 线程扫描 | 固定 rt=2，1/2/4/8/16/24 线程三轮交错 |
+| 正确性门 | 微基准相对误差 < 1e-8；端到端 TestCG VALID |
+| 带宽天花板 | bw_bench STREAM 式，256 MB/数组、10 reps 取 best |
+| 噪声处理 | 热漂移约 15%–2 倍；≤2% 差异视为不可分辨 |
+
+表 3 SuiteSparse 矩阵集（SHA-256 与许可见 data-provenance.md）
 
 | 矩阵 | 行数 | nnz | nnz/行 | 结构类型 |
 |---|---|---|---|---|
@@ -77,7 +89,7 @@ HPCG 度量访存受限稀疏迭代求解器的真实表现：共轭梯度（CG�
 | 优化 3 + 块边界带快照 | 拷贝量 −55…86%；8 块 SYMGS 约快 1–2% | 约 1.01–1.02× | 24 块端到端在热噪声内（E17） |
 | 优化 4 + 显式 AVX2 | SpMV 1.58 ms/调用；rating 5.14（rt=2 中位 5.20） | 1.09×（SpMV，相对优化 2） | 三轮全正、全 VALID（E23/E24） |
 
-表 3 跨稀疏度：连续布局相对参考内核（24 线程、7 reps 中位，roofline2.csv）
+表 4 跨稀疏度：连续布局相对参考内核（24 线程、7 reps 中位，roofline2.csv）
 
 | 矩阵 | nnz/行 | contig/ref（24 线程中位） | 复核与归因 |
 |---|---|---|---|
@@ -90,6 +102,19 @@ HPCG 度量访存受限稀疏迭代求解器的真实表现：共轭梯度（CG�
 | ca-CondMat | 8.1 | 1.26× | 单线程持平（E20） |
 | web-Stanford | 8.2 | 1.56× | DRAM 驻留、极不规则 |
 | torso1 | 73.3 | 1.12× | 近稠密 |
+
+表 5 优化项–消融–实验对照
+
+| 优化项 | 实验 | 图/表 | 结论 |
+|---|---|---|---|
+| 连续存储布局 | E13/E16 | 表 4、图 6 | 消除指针表；收益依驻留与结构而定 |
+| slab 并行 GS | E13/E15 | 图 2 | 3.6×；迭代 +12% 按迭代归一化呈现 |
+| 边界带快照 | E17 | — | 拷贝量 −55…86%；端到端 ≤2% |
+| stencil 快路径 | E15/E22 | 图 3、图 4 | 2.4×；正确性门拦下首版列偏移 |
+| 显式 AVX2 | E21–E23 | 图 4 | 孤立 1.30×、HPCG 内 1.09× |
+| 行对齐消融 | E20 | — | 证伪对齐假设；保留不填充 contig |
+| 线程扩展 | E24 | 图 5 | 1→24 为 2.77×；8 线程后 plateau |
+| 带宽天花板 | E19 | 图 6 | 实测 33.0 GB/s；单通道真相 |
 
 图 2 SYMGS 单次调用时间：上游 30.6 ms 对优化 8.4 ms（F5）← 贴 f5_per_call.png
 图 3 SpMV 三模式单次调用时间（F8，E15 交错中位）← 贴 f8_spmv_ab.png
@@ -104,6 +129,8 @@ HPCG 度量访存受限稀疏迭代求解器的真实表现：共轭梯度（CG�
 负结果与证伪：E16“缓存驻留矩阵 contig 更慢”在单线程不成立（bcsstk17 1.23×、ca-CondMat 持平），24 线程微秒级数字被 OpenMP 并行区开销主导（同配置复测符号翻转）；E20 的 64B 行对齐消融证伪行对齐假设——短行对齐后每行独占缓存线、浪费行容量（web-Stanford 慢 2.6×），故保留不填充 contig。两条纠正均写入实验日志与决策记录。
 
 Roofline 对照：实测 triad 天花板 33.0 GB/s；优化后 SYMGS 有效带宽约为天花板三分之一（基线约一成），间接寻址延迟仍是主要瓶颈；SpMV 线程扩展 8 线程后 plateau（8→24 仅 1.12×），与带宽饱和互证。图中缓存驻留点位于带宽线上方系逻辑字节模型命中 L3 所致，已注明。
+
+算术强度对照：参考 SpMV 约 2 FLOP / 324 B ≈ 0.006 FLOP/B，stencil 快路径约 2 FLOP / 8 B = 0.25 FLOP/B，均处于实测 roofline 的带宽受限区（脊点左侧），故线程扩展在 8 线程后 plateau、显式 SIMD 在 HPCG 内收益有限；SYMGS 的瓶颈则是间接寻址延迟而非纯带宽（有效带宽仅约天花板三分之一），故 slab 并行与流量削减对其有效。该对照与题目卡要求的 Roofline 模型一致。
 
 ## 五、结论
 
@@ -121,4 +148,4 @@ Roofline 对照：实测 triad 天花板 33.0 GB/s；优化后 SYMGS 有效带�
 
 ---
 
-贴图清单（顺序）：f10_structure.png、f5_per_call.png、f8_spmv_ab.png、f9_simd_ab.png、f7_threads.png、f4_roofline.png（均在 docs/report/figures/）。
+贴图清单（顺序）：f10_structure.png、f5_per_call.png、f8_spmv_ab.png、f9_simd_ab.png、f7_threads.png、f4_roofline.png。
